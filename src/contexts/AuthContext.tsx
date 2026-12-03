@@ -117,20 +117,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setIsAuthenticated(true);
     setIsGuest(guest);
 
-    localStorage.setItem("access_token", access);
-    if (refresh) localStorage.setItem("refresh_token", refresh);
-    localStorage.setItem("user_email", sessionUser.email ?? "");
-    localStorage.setItem("user_saved", JSON.stringify(sessionUser));
-    localStorage.setItem("is_guest", String(guest));
+    sessionStorage.setItem("access_token", access);
+    if (refresh) sessionStorage.setItem("refresh_token", refresh);
+    sessionStorage.setItem("user_email", sessionUser.email ?? "");
+    sessionStorage.setItem("user_saved", JSON.stringify(sessionUser));
+    sessionStorage.setItem("is_guest", String(guest));
   };
 
   // Restore session
   useEffect(() => {
     const restoreSession = () => {
-      const storedToken = localStorage.getItem("access_token");
-      const storedEmail = localStorage.getItem("user_email");
-      const storedUser = localStorage.getItem("user_saved");
-      const storedIsGuest = localStorage.getItem("is_guest");
+      const storedToken = sessionStorage.getItem("access_token");
+      const storedEmail = sessionStorage.getItem("user_email");
+      const storedUser = sessionStorage.getItem("user_saved");
+      const storedIsGuest = sessionStorage.getItem("is_guest");
 
       if (storedToken) {
         try {
@@ -151,11 +151,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             setIsAuthenticated(true);
             setIsGuest(guest);
           } else {
-            localStorage.clear();
+            sessionStorage.clear();
           }
         } catch (error) {
           console.error("Error decoding token:", error);
-          localStorage.clear();
+          sessionStorage.clear();
         }
       }
 
@@ -197,7 +197,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const saveProfile = (profile: unknown) => {
     if (!profile) return;
     setUser(profile as LoginResponse["user"]);
-    localStorage.setItem("user_saved", JSON.stringify(profile));
+    sessionStorage.setItem("user_saved", JSON.stringify(profile));
   };
 
   const logout = () => {
@@ -207,7 +207,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setUser(null);
     setIsAuthenticated(false);
     setIsGuest(false);
-    localStorage.clear();
+    sessionStorage.clear();
   };
 
   const sessionKind: SessionKind = isAuthenticated

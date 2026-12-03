@@ -1,8 +1,10 @@
 /**
  * Persists the guest's table session across page refreshes: which table they
  * scanned, how they chose to dine, and their unsubmitted cart. Entries expire
- * after a dining-length window so yesterday's table is never reused. Logout
- * calls `localStorage.clear()`, which also wipes these.
+ * after a dining-length window so yesterday's table is never reused. Kept in
+ * sessionStorage alongside the auth session, so each tab (and so each signed-in
+ * account) has its own table and cart. Logout calls `sessionStorage.clear()`,
+ * which also wipes these.
  */
 
 const SESSION_KEY = "rhace.dining_session";
@@ -29,11 +31,11 @@ interface Stamped<T> {
 
 function read<T>(key: string): T | null {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = sessionStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Stamped<T>;
     if (!parsed?.savedAt || Date.now() - parsed.savedAt > TTL_MS) {
-      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
       return null;
     }
     return parsed.value;
@@ -44,8 +46,8 @@ function read<T>(key: string): T | null {
 
 function write<T>(key: string, value: T | null): void {
   try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), value }));
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), value }));
   } catch {
     /* storage full or blocked (private mode): the session just won't survive a refresh */
   }

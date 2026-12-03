@@ -30,7 +30,7 @@ export const useLogout = () => {
     dispatch(clearRestaurantData());
     dispatch(clearSelection());
     dispatch(clearProfile());
-    localStorage.removeItem("user");
+    sessionStorage.removeItem("user");
 
     // Guests return to the welcome gate; accounts go to the login page.
     navigate(wasGuest ? "/" : "/login");

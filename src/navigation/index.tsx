@@ -6,6 +6,7 @@ import { DiningPreferencePrompt } from "@/contexts/DiningPromptContext";
 import { DiningGroupView } from "@/contexts/GroupDiningView";
 import { SetupProvider } from "@/contexts/SetupContext";
 import { SessionGate } from "@/session/SessionGate";
+import DocumentTitle from "./DocumentTitle";
 
 import NotFound from "@/pages/404";
 import ForgotPassword from "@/pages/auth/forgotpassword";
@@ -80,6 +81,7 @@ function Navigation(): React.JSX.Element {
   return (
     <Router>
       <ScrollToTop />
+      <DocumentTitle />
       <SessionGate>
         <SetupProvider>
           <DiningPreferencePrompt />
