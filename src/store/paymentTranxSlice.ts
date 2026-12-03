@@ -14,11 +14,14 @@ export function uniqueBy<T, K extends keyof T>(items: T[], key: K): T[] {
 interface PaymentState {
   data: Record<string, Payment[]>;
   total: number;
+  /** `pagination.total_pages` from the API: the server knows its page size. */
+  totalPages: number;
 }
 
 const initialState: PaymentState = {
   data: {},
   total: 0,
+  totalPages: 1,
 };
 
 const PaymentSlice = createSlice({
@@ -62,14 +65,18 @@ const PaymentSlice = createSlice({
 
     updateTransactionTotal: (
       state,
-      action: PayloadAction<{ total: number }>
+      action: PayloadAction<{ total: number; totalPages?: number }>
     ) => {
       state.total = action.payload.total;
+      if (action.payload.totalPages !== undefined) {
+        state.totalPages = action.payload.totalPages;
+      }
     },
 
     clearTransactionData: (state) => {
       state.data = {};
       state.total = 0;
+      state.totalPages = 1;
     },
   },
 });

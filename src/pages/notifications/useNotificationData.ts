@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   setNotificationsPage,
   setTotal,
+  setServerPageSize,
   Notification,
 } from "@/store/notification.slice";
 import { getNotifications } from "@/api-services/notification.service";
@@ -30,6 +31,12 @@ export function useNotificationData(page: number, page_size = 10) {
 
       // Update total count
       dispatch(setTotal(res.count));
+
+      // A page followed by another is a full page: its length is the real
+      // page size the server uses.
+      if (res.next && notifications.length > 0) {
+        dispatch(setServerPageSize(notifications.length));
+      }
     } catch (err) {
       console.error(err);
       const message = "Failed to fetch notifications.";

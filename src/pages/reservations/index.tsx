@@ -8,13 +8,17 @@ import { parseError } from "@/api-services/utils/parseError";
 import { ContentHOC } from "@/components/nocontent";
 import CreateReservationPrompt from "./createReservationPrompt";
 import { Pagination } from "@/components/pagination";
-
+import { pageCount, slicePage } from "@/components/pagination/paginate";
 import {
   updateReservationData,
   updateReservationTotal,
 } from "@/store/reservation.slice";
 import RenderReservationCards from "./RenderReservationTable";
 import { useNavigate } from "react-router-dom";
+
+/** `/orders/reservations/` returns everything; the list lives under one key. */
+const RESERVATION_LIST_KEY = "all";
+const PAGE_SIZE = 8;
 
 export function ReservationsPage() {
   const navigate = useNavigate();
@@ -33,9 +37,12 @@ export function ReservationsPage() {
     try {
       setFetchLoading(true);
       setFetchError("");
+      // `/orders/reservations/` returns every reservation (a plain array), so
+      // keep the full list under one key and page it locally.
       const res = await getReservations(auth.token);
-      dispatch(updateReservationData({ key: String(page), data: res }));
-      dispatch(updateReservationTotal({ data_total: 100 }));
+      const list = Array.isArray(res) ? res : [];
+      dispatch(updateReservationData({ key: RESERVATION_LIST_KEY, data: list }));
+      dispatch(updateReservationTotal({ data_total: list.length }));
     } catch (error) {
       setFetchError(parseError(error) || "Failed to fetch ");
     } finally {
@@ -44,7 +51,17 @@ export function ReservationsPage() {
   };
 
   // Normal Mode
-  const toShow = useMemo(() => allData[String(page)] ?? [], [allData, page]);
+  const allReservations = allData[RESERVATION_LIST_KEY];
+  const totalPages = pageCount(allReservations?.length ?? 0, PAGE_SIZE);
+  const toShow = useMemo(
+    () => slicePage(allReservations ?? [], page, PAGE_SIZE),
+    [allReservations, page]
+  );
+
+  // Keep the page valid if the list shrinks (e.g. a cancelled reservation).
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   useEffect(() => {
     if (auth.isAuthenticated) {
@@ -82,9 +99,12 @@ export function ReservationsPage() {
             <RenderReservationCards data={toShow} />
           </ContentHOC>
           <Pagination
-            totalPages={page + 1}
+            totalPages={totalPages}
             currentPage={page}
-            onPageChange={(page) => setPage(page)}
+            onPageChange={(p) => {
+              setPage(p);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
           />
         </section>
       </div>

@@ -8,7 +8,14 @@ import {
 } from "@/store/restaurants_slice";
 import { listRestaurantProfiles } from "@/api-services/restaurantProfile";
 
-export function useRestaurantData(page: number) {
+/**
+ * Store key for the FULL restaurant list. `/restaurants/list/` isn't
+ * paginated (it ignores page params and returns everything), so the list is
+ * fetched once and pages are cut client-side.
+ */
+export const RESTAURANT_LIST_KEY = "all";
+
+export function useRestaurantData() {
   const dispatch = useDispatch();
   const auth = useAuth();
 
@@ -23,18 +30,16 @@ export function useRestaurantData(page: number) {
       // Fetch all restaurants for this user's first restaurant or account
       const res = await listRestaurantProfiles(auth.token);
 
-      // Store paginated data in Redux
-      dispatch(updateRestaurantData({ key: String(page), data: res }));
-
-      // Update total count (replace with dynamic total if API returns it)
-      dispatch(updateRestaurantTotal({ total: 100 }));
+      const list = Array.isArray(res) ? res : [];
+      dispatch(updateRestaurantData({ key: RESTAURANT_LIST_KEY, data: list }));
+      dispatch(updateRestaurantTotal({ total: list.length }));
     } catch (err) {
       console.error(err);
       setError(parseError(err) || "Failed to fetch restaurants.");
     } finally {
       setLoading(false);
     }
-  }, [auth, dispatch, page]);
+  }, [auth, dispatch]);
 
   return {
     loading,

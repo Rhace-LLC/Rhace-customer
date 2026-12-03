@@ -31,6 +31,11 @@ export interface NotificationPagination {
 interface NotificationState {
   data: Record<string, Notification[]>; // page -> notifications
   total: number;
+  /**
+   * Page size the server actually used (a full page that has a `next`), so
+   * page counts stay right even if the API ignores our `page_size`.
+   */
+  serverPageSize: number | null;
   /** Server unread count, kept fresh by the notification poller. */
   unreadCount: number;
   loading: boolean;
@@ -41,6 +46,7 @@ interface NotificationState {
 const initialState: NotificationState = {
   data: {},
   total: 0,
+  serverPageSize: null,
   unreadCount: 0,
   loading: false,
   error: "",
@@ -106,6 +112,10 @@ const notificationSlice = createSlice({
       state.total = action.payload;
     },
 
+    setServerPageSize: (state, action: PayloadAction<number>) => {
+      state.serverPageSize = action.payload;
+    },
+
     setUnreadCount: (state, action: PayloadAction<number>) => {
       state.unreadCount = Math.max(0, action.payload);
     },
@@ -121,6 +131,7 @@ export const {
   removeNotification,
   clearNotifications,
   setTotal,
+  setServerPageSize,
   setUnreadCount,
 } = notificationSlice.actions;
 

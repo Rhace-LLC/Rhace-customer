@@ -9,7 +9,8 @@ import { RootState } from "@/store/store";
 import { ContentHOC } from "@/components/nocontent";
 import { TransactionDetailSheet } from "@/components/sheets/TransactionDetailSheet";
 import { usePaymentData } from "./usePaymentData";
-import { Pagination, pageCount } from "@/components/pagination";
+import { Pagination } from "@/components/pagination";
+import { pageCount } from "@/components/pagination/paginate";
 import { PAYMENTS_PAGE_SIZE } from "./usePaymentData";
 import { formatCurrency } from "@/pages/utils/helpers";
 
@@ -56,8 +57,12 @@ export function PaymentsPage() {
 
   const { fetchAllData, loading, error } = usePaymentData(page);
 
-  // `pagination.total_items` from the API (stored by usePaymentData).
-  const totalPages = pageCount(dataStore.total, PAYMENTS_PAGE_SIZE);
+  // `pagination.total_pages` from the API (stored by usePaymentData); fall
+  // back to counting from total_items if an older response lacks it.
+  const totalPages = Math.max(
+    1,
+    dataStore.totalPages || pageCount(dataStore.total, PAYMENTS_PAGE_SIZE)
+  );
 
   const transactionsToShow: Payment[] = useMemo(() => {
     return paginatedData[String(page)] ?? [];

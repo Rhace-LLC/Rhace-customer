@@ -38,7 +38,12 @@ export function usePaymentData(page: number) {
       );
 
       // update total (replace with dynamic total from response if available)
-      dispatch(updateTransactionTotal({ total: res.pagination.total_items }));
+      dispatch(
+        updateTransactionTotal({
+          total: res.pagination.total_items,
+          totalPages: res.pagination.total_pages,
+        })
+      );
     } catch (err) {
       console.error(err);
       setError(parseError(err) || "Failed to fetch payments.");

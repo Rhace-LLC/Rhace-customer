@@ -1,11 +1,15 @@
 import { RootState } from "@/store/store";
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
-import { useRestaurantData } from "./useRestaurantData";
+import { RESTAURANT_LIST_KEY, useRestaurantData } from "./useRestaurantData";
 import { ContentHOC } from "@/components/nocontent";
 import { Pagination } from "@/components/pagination";
+import { pageCount, slicePage } from "@/components/pagination/paginate";
 import RestaurantCard from "./RestaurantView";
 import { useNavigate } from "react-router-dom";
+
+/** Divisible by 1, 2, 3 and 4 so every grid row stays full. */
+const PAGE_SIZE = 12;
 
 export const AllRestaurantsView: React.FC = () => {
   const [page, setPage] = useState(1);
@@ -15,17 +19,26 @@ export const AllRestaurantsView: React.FC = () => {
   const dataStore = useSelector((state: RootState) => state.restaurants);
   const allData = dataStore.data;
 
-  const { fetchAllData, loading, error } = useRestaurantData(page);
+  const { fetchAllData, loading, error } = useRestaurantData();
 
-  // Fetch data for current page if not already loaded
+  // The API returns every restaurant in one go: fetch once, page locally.
+  const allRestaurants = allData[RESTAURANT_LIST_KEY];
   useEffect(() => {
-    if (!allData[String(page)]) {
-      fetchAllData();
-    }
-  }, [page, allData]);
+    if (!allRestaurants) fetchAllData();
+  }, [allRestaurants, fetchAllData]);
 
-  // Restaurants to show on current page
-  const toShow = allData[String(page)] ?? [];
+  const totalPages = pageCount(allRestaurants?.length ?? 0, PAGE_SIZE);
+  const toShow = slicePage(allRestaurants ?? [], page, PAGE_SIZE);
+
+  // Keep the page valid if the list shrinks after a refresh.
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const goToPage = (p: number) => {
+    setPage(p);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <>
@@ -70,8 +83,8 @@ export const AllRestaurantsView: React.FC = () => {
       <div className="px-5">
         <Pagination
           currentPage={page}
-          totalPages={page + 1}
-          onPageChange={(p) => setPage(p)}
+          totalPages={totalPages}
+          onPageChange={goToPage}
         />
       </div>
       <div className="py-[60px]" />

@@ -6,7 +6,8 @@ import { useNotificationData } from "./useNotificationData";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/store/store";
 import { ContentHOC } from "@/components/nocontent";
-import { Pagination, pageCount } from "@/components/pagination";
+import { Pagination } from "@/components/pagination";
+import { pageCount } from "@/components/pagination/paginate";
 import { markAsRead, removeNotification, setUnreadCount } from "@/store/notification.slice";
 import { deleteNotification, markNotificationsRead } from "@/api-services/notification.service";
 import { useAuth } from "@/contexts/AuthContext";
@@ -30,8 +31,12 @@ export function NotificationsPage() {
     error: fetchError,
   } = useNotificationData(page, page_size);
 
-  // `count` from the paginated API response (stored by useNotificationData).
-  const totalPages = pageCount(dataStore.total, page_size);
+  // `count` from the paginated API response (stored by useNotificationData),
+  // divided by the page size the server actually used.
+  const totalPages = pageCount(
+    dataStore.total,
+    dataStore.serverPageSize ?? page_size
+  );
 
   // Deleting/clearing can shrink the list under the current page.
   useEffect(() => {
