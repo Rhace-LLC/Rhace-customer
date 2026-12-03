@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { UserRound } from "lucide-react";
 import {
@@ -13,14 +13,24 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { GuestNameForm } from "./GuestNameForm";
 import { useGuestLogin, type GuestNameInput } from "./useGuestLogin";
+import { useWelcomeRestaurant } from "./useWelcomeRestaurant";
 
 type Step = "welcome" | "name";
 
 export function GuestWelcomeDialog() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const { search } = useLocation();
   const { submit, loading, error } = useGuestLogin();
   const [step, setStep] = useState<Step>("welcome");
+  const restaurant = useWelcomeRestaurant();
+  const [logoFailed, setLogoFailed] = useState(false);
+  const showLogo = Boolean(restaurant?.logoUrl) && !logoFailed;
+
+  // Carry the QR link through login so the table survives sign-in
+  // (login sends the user to `/${next}` on success).
+  const goToLogin = () =>
+    navigate(search ? `/login?next=${encodeURIComponent(search)}` : "/login");
 
   const handleGuestSubmit = async (name: GuestNameInput) => {
     try {
@@ -43,11 +53,33 @@ export function GuestWelcomeDialog() {
           {step === "welcome" ? (
             <>
               <DialogHeader className="mb-8 space-y-3 text-left">
-                <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-gray-50">
-                  <UserRound className="h-6 w-6 text-gray-700" />
+                <div
+                  className={
+                    showLogo
+                      ? "mx-auto mb-4 flex h-20 w-20 items-center justify-center overflow-hidden rounded-3xl bg-gray-50 shadow-sm"
+                      : "mb-2 flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-gray-50"
+                  }
+                >
+                  {showLogo ? (
+                    <img
+                      src={restaurant!.logoUrl!}
+                      alt={`${restaurant!.name} logo`}
+                      className="h-full w-full object-cover"
+                      onError={() => setLogoFailed(true)}
+                    />
+                  ) : (
+                    <UserRound className="h-6 w-6 text-gray-700" />
+                  )}
                 </div>
+                {restaurant && (
+                  <p className="text-[10px] font-semibold tracking-[0.3em] text-blue-500 uppercase">
+                    {restaurant.tableNo
+                      ? `Table ${restaurant.tableNo}`
+                      : "Welcome"}
+                  </p>
+                )}
                 <DialogTitle className="text-2xl font-semibold tracking-tighter text-gray-900">
-                  Welcome to Rhace
+                  Welcome to {restaurant?.name ?? "Rhace"}
                 </DialogTitle>
                 <DialogDescription className="text-[13px] leading-relaxed text-gray-400">
                   Log in to your account or continue as a guest to start
@@ -66,7 +98,7 @@ export function GuestWelcomeDialog() {
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={() => navigate("/login")}
+                  onClick={goToLogin}
                   className="h-14 w-full rounded-2xl text-[15px] font-semibold tracking-tight text-gray-500 hover:text-gray-900"
                 >
                   Log in

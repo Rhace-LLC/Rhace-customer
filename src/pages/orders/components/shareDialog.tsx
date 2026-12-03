@@ -25,7 +25,15 @@ export function ShareDineDialog({ open, onOpenChange }: ShareDineDialogProps) {
   const restaurantName = selectedRestaurant?.restaurantName;
   const tableNo = selectedRestaurant?.tableNo;
 
-  const inviteLink = `https://bookies-customer.onrender.com?tid=${tableId}&rid=${restaurantId}&r=${restaurantName}&tno=${tableNo}`;
+  // Point the invite at whichever host is serving this app (prod, staging,
+  // localhost), and encode the params so names with spaces survive sharing.
+  const inviteParams = new URLSearchParams({
+    tid: tableId ?? "",
+    rid: restaurantId ?? "",
+    r: restaurantName ?? "",
+    tno: tableNo ?? "",
+  });
+  const inviteLink = `${window.location.origin}/?${inviteParams.toString()}`;
   const shareText = `Join me at ${restaurantName}, Table ${tableNo}! Use this link to join our dine-in session:`;
 
   const copyLink = async () => {

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { Menu, Bell } from "lucide-react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,29 @@ export function Header({ title, onMenuClick }: HeaderProps) {
   // Kept fresh by LiveUpdates.
   const unread = useSelector((state: RootState) => state.notifications.unreadCount);
 
+  // Publish the real header height as --app-header-h so sticky elements
+  // (e.g. the menu category bar) sit flush under it with no gap.
+  const headerRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const publish = () =>
+      root.style.setProperty("--app-header-h", `${el.offsetHeight}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--app-header-h");
+    };
+  }, []);
+
   return (
-    <div className="border-border fixed top-0 z-10 flex w-full items-center justify-between border-b bg-white p-4">
+    <div
+      ref={headerRef}
+      className="border-border fixed top-0 z-10 flex w-full items-center justify-between border-b bg-white p-4"
+    >
       {/* Menu button */}
       <Button variant="ghost" size="icon" onClick={onMenuClick}>
         <Menu className="h-5 w-5" />

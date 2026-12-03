@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { ArrowRight, CheckCircle } from "lucide-react";
 
@@ -15,7 +15,7 @@ import { RootState } from "@/store/store";
 import { Button } from "@/components/ui/button";
 
 import { useMenuData } from "./useMenuData";
-import { MenuCatFilterItem } from "./MenuCatItem";
+import { CategoryBar } from "./CategoryBar";
 
 import { useSetupContext } from "@/contexts/SetupContext";
 import { formatCurrency } from "@/pages/utils/helpers";
@@ -48,6 +48,27 @@ export const RenderMenuCategoryDishes = () => {
     if (selectedRestaurant?.restaurantId && menuItems.length === 0)
       fetchMenuData();
   }, [selectedRestaurant?.restaurantId]);
+
+  // Dishes per category, for chip counts (and to hide empty categories).
+  const categoryCounts = useMemo(() => {
+    const counts: Record<number, number> = {};
+    menuItems.forEach((dish) => {
+      const id = dish.category?.id;
+      if (id != null) counts[id] = (counts[id] ?? 0) + 1;
+    });
+    return counts;
+  }, [menuItems]);
+
+  // When switching category from deep in the list, jump back to the top of
+  // the dishes so the new selection is what the guest sees.
+  const listTopRef = useRef<HTMLDivElement>(null);
+  const handleSelectCategory = (id: number | null) => {
+    setSelectedCategory(id);
+    const el = listTopRef.current;
+    if (el && el.getBoundingClientRect().top < 140) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   // Filter dishes by selected category
   const filteredDishes = selectedCategory
@@ -84,35 +105,18 @@ export const RenderMenuCategoryDishes = () => {
 
   return (
     <div className="px-4 pt-5">
-      {/* Category filter */}
+      {/* Category filter: one sticky, scrollable row + "browse all" sheet */}
       {categories.length > 0 && (
-        <div className="min-w-0 overflow-x-auto pb-4">
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            {/* All Button */}
-            <MenuCatFilterItem
-              category={{
-                id: 0,
-                name: "All Category",
-                description: "",
-                image:
-                  "https://images.unsplash.com/photo-1556742393-d75f468bfcb0",
-              }}
-              isActive={selectedCategory === null}
-              onClick={() => setSelectedCategory(null)}
-            />
-
-            {/* Category Items */}
-            {categories.map((cat) => (
-              <MenuCatFilterItem
-                key={cat.id}
-                category={cat}
-                isActive={selectedCategory === cat.id}
-                onClick={() => setSelectedCategory(cat.id)}
-              />
-            ))}
-          </div>
-        </div>
+        <CategoryBar
+          categories={categories}
+          counts={categoryCounts}
+          totalCount={menuItems.length}
+          selected={selectedCategory}
+          onSelect={handleSelectCategory}
+        />
       )}
+
+      <div ref={listTopRef} className="scroll-mt-[140px]" />
 
       <ContentHOC
         loading={fetchAllDishesLoading}
