@@ -56,17 +56,29 @@ export const Pagination: React.FC<PaginationProps> = ({
     if (currentPage < totalPages) onPageChange(currentPage + 1);
   };
 
+  // Nothing to page through: don't render a control that offers fake pages.
+  if (totalPages <= 1) return null;
+
   const paginationItems = generatePages();
+  const atStart = currentPage <= 1;
+  const atEnd = currentPage >= totalPages;
+  const arrow =
+    "flex h-8 w-8 items-center justify-center rounded-full bg-black text-white transition";
+  const enabled = "cursor-pointer hover:opacity-80";
+  const disabled = "cursor-not-allowed opacity-30";
 
   return (
     <div className="mt-4 flex w-full items-center justify-between">
       {/* Left Arrow */}
-      <div
+      <button
+        type="button"
         onClick={handlePrevious}
-        className="flex h-8 w-8 items-center justify-center rounded-full bg-black text-white hover:cursor-pointer hover:opacity-80"
+        disabled={atStart}
+        aria-label="Previous page"
+        className={`${arrow} ${atStart ? disabled : enabled}`}
       >
         <ChevronLeft className="h-4 w-4" />
-      </div>
+      </button>
 
       {/* Page Numbers */}
       <div className="flex items-center space-x-2">
@@ -92,12 +104,23 @@ export const Pagination: React.FC<PaginationProps> = ({
       </div>
 
       {/* Right Arrow */}
-      <div
+      <button
+        type="button"
         onClick={handleNext}
-        className="flex h-8 w-8 items-center justify-center rounded-full bg-black text-white hover:cursor-pointer hover:opacity-80"
+        disabled={atEnd}
+        aria-label="Next page"
+        className={`${arrow} ${atEnd ? disabled : enabled}`}
       >
         <ChevronRight className="h-4 w-4" />
-      </div>
+      </button>
     </div>
   );
 };
+
+/** Number of pages for `total` items at `pageSize` per page (at least 1). */
+export const pageCount = (total: number, pageSize: number): number =>
+  Math.max(1, Math.ceil((total || 0) / pageSize));
+
+/** The items on 1-based `page`, for lists the API returns in full. */
+export const slicePage = <T,>(items: T[], page: number, pageSize: number): T[] =>
+  items.slice((page - 1) * pageSize, page * pageSize);

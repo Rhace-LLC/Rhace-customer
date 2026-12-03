@@ -6,7 +6,7 @@ import { useNotificationData } from "./useNotificationData";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/store/store";
 import { ContentHOC } from "@/components/nocontent";
-import { Pagination } from "@/components/pagination";
+import { Pagination, pageCount } from "@/components/pagination";
 import { markAsRead, removeNotification, setUnreadCount } from "@/store/notification.slice";
 import { deleteNotification, markNotificationsRead } from "@/api-services/notification.service";
 import { useAuth } from "@/contexts/AuthContext";
@@ -29,6 +29,14 @@ export function NotificationsPage() {
     loading: fetchLoading,
     error: fetchError,
   } = useNotificationData(page, page_size);
+
+  // `count` from the paginated API response (stored by useNotificationData).
+  const totalPages = pageCount(dataStore.total, page_size);
+
+  // Deleting/clearing can shrink the list under the current page.
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   // Get notifications for current page
   const notifications = allData[String(page)] ?? [];
@@ -149,7 +157,7 @@ export function NotificationsPage() {
         {/* Pagination */}
         <Pagination
           currentPage={page}
-          totalPages={page + 1}
+          totalPages={totalPages}
           onPageChange={(p) => setPage(p)}
         />
       </div>

@@ -9,6 +9,8 @@ import {
 import { useState, useCallback } from "react";
 import { useDispatch } from "react-redux";
 
+export const PAYMENTS_PAGE_SIZE = 8;
+
 export function usePaymentData(page: number) {
   const dispatch = useDispatch();
   const auth = useAuth();
@@ -22,7 +24,13 @@ export function usePaymentData(page: number) {
       setError("");
 
       // Fetch payments from API
-      const res = await getPaymentHistory(auth.token, { page, pageSize: 8 }); // assuming API takes token and page
+      // The API pages with `page_size` (snake_case, like every other list
+      // endpoint); keep `pageSize` too in case it only reads the camelCase one.
+      const res = await getPaymentHistory(auth.token, {
+        page,
+        page_size: PAYMENTS_PAGE_SIZE,
+        pageSize: PAYMENTS_PAGE_SIZE,
+      });
 
       // store paginated data
       dispatch(
