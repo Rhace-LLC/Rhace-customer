@@ -1,6 +1,8 @@
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
+import { logout as endSession } from "@/api-services/auth.service";
+import { sessionCookiesEnabled } from "@/api-services/utils/socket";
 import { useAuth } from "@/contexts/AuthContext";
 import { clearMenu } from "@/store/menuupdated.slice";
 import { clearNotifications } from "@/store/notification.slice";
@@ -18,6 +20,13 @@ export const useLogout = () => {
 
   const logout = useCallback(() => {
     const wasGuest = auth.isGuest;
+
+    // End the server session behind the live-update sockets. Best effort: a
+    // failure must not keep the guest signed in here.
+    if (sessionCookiesEnabled) {
+      const refresh = sessionStorage.getItem("refresh_token") ?? "";
+      endSession({ refresh }).catch(() => {});
+    }
 
     // Clear auth state from Redux
     auth.logout();

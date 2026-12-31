@@ -14,6 +14,8 @@ const STEP_INDEX: Record<OrderStatus, number> = {
   received: 0,
   paid: 0,
   preparing: 1,
+  ready: 1,
+  served: 2,
   delivered: 2,
   completed: 3,
   cancelled: -1,
@@ -21,7 +23,8 @@ const STEP_INDEX: Record<OrderStatus, number> = {
 
 /** One-line, guest-friendly wait estimate, or null when we don't know. */
 function waitLabel(order: Pick<Order, "status" | "ready_at" | "estimated_wait_minutes">): string | null {
-  if (order.status === "delivered" || order.status === "completed" || order.status === "cancelled") return null;
+  if (["served", "delivered", "completed", "cancelled"].includes(order.status)) return null;
+  if (order.status === "ready") return "Ready, on its way to you";
   if (order.ready_at) {
     const minutes = moment(order.ready_at).diff(moment(), "minutes");
     if (minutes <= 0) return "Almost ready";
@@ -32,7 +35,7 @@ function waitLabel(order: Pick<Order, "status" | "ready_at" | "estimated_wait_mi
 }
 
 /**
- * Step tracker for one order. Updates on its own as LiveUpdates polls the
+ * Step tracker for one order. Updates on its own as LiveUpdates refreshes the
  * order status, so guests can watch it move without refreshing.
  */
 export function OrderProgress({

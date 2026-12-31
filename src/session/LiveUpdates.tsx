@@ -4,7 +4,10 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { getNotifications, getUnreadCount } from "@/api-services/notification.service";
 import { getActiveOrder, getUnpaidOrder, type Order, type OrderStatus } from "@/api-services/order.service";
+import { socketUrl } from "@/api-services/utils/socket";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCoalesced } from "@/hooks/useCoalesced";
+import { useLiveSocket, type LiveEvent } from "@/hooks/useLiveSocket";
 import { usePolling } from "@/hooks/usePolling";
 import { clearNotifications, setUnreadCount } from "@/store/notification.slice";
 import type { RootState } from "@/store/store";
@@ -12,11 +15,15 @@ import { setUncompletedOrder, setUnpaidOrder } from "@/store/unpaidanduncomplete
 
 /** Faster while food is on its way; slow heartbeat otherwise. */
 const ORDER_POLL_ACTIVE = 15_000;
+/** Safety net only, while the order socket is delivering changes. */
+const ORDER_POLL_CONNECTED = 60_000;
 const ORDER_POLL_IDLE = 120_000;
 const NOTIFICATION_POLL = 45_000;
 
 const STATUS_TOAST: Partial<Record<OrderStatus, { title: string; body: string }>> = {
   preparing: { title: "Your order is being prepared", body: "The kitchen has started on it." },
+  ready: { title: "Your order is ready", body: "It will be with you shortly." },
+  served: { title: "Your order is on the table", body: "Enjoy your meal!" },
   delivered: { title: "Your order is on the table", body: "Enjoy your meal!" },
   completed: { title: "Order completed", body: "Thanks for dining with us." },
   cancelled: { title: "Your order was cancelled", body: "Ask a waiter if this looks wrong." },
@@ -31,12 +38,13 @@ const buzz = () => {
 };
 
 /**
- * Keeps orders and notifications fresh without websockets: visibility-aware
- * polling (see usePolling), with a toast whenever an order changes status or
- * a new notification arrives. Mounted once for the whole app.
+ * Keeps orders and notifications fresh, with a toast whenever an order changes
+ * status or a new notification arrives. Order changes arrive over a WebSocket,
+ * which triggers a refetch; visibility-aware polling (see usePolling) covers
+ * notifications and any time the socket is down. Mounted once for the whole app.
  */
 export function LiveUpdates() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
@@ -48,16 +56,35 @@ export function LiveUpdates() {
   const lastStatus = useRef<Map<number, OrderStatus> | null>(null);
   const lastSeenId = useRef<number | null>(null);
 
+  // The socket and the poll can both report a change: announce each one once.
+  const announced = useRef(new Set<string>());
+  const tokenRef = useRef(token);
+
   // A different guest (or a logout) starts from a clean slate.
   useEffect(() => {
+    tokenRef.current = token;
     lastStatus.current = null;
     lastSeenId.current = null;
+    announced.current.clear();
   }, [token]);
 
-  usePolling(
+  const announce = (id: number, status: OrderStatus) => {
+    const message = STATUS_TOAST[status];
+    const key = `${id}:${status}`;
+    if (!message || announced.current.has(key)) return;
+    announced.current.add(key);
+    buzz();
+    toast.info(message.title, {
+      description: `Order #${id} · ${message.body}`,
+      action: { label: "View", onClick: () => navigate("/orders/active") },
+    });
+  };
+
+  const { run: refreshOrders, schedule: scheduleRefresh } = useCoalesced(
     async () => {
       if (!token) return;
       const [activeRes, unpaidRes] = await Promise.all([getActiveOrder(token), getUnpaidOrder(token)]);
+      if (tokenRef.current !== token) return; // signed out or switched meanwhile
       const paid = activeRes.orders.filter((o) => o.payment === "paid");
       dispatch(setUncompletedOrder(paid));
       dispatch(setUnpaidOrder(unpaidRes.orders));
@@ -77,18 +104,33 @@ export function LiveUpdates() {
 
       for (const [id, order] of seen) {
         const before = previous.get(id);
-        const message = STATUS_TOAST[order.status];
-        if (before && before !== order.status && message) {
-          buzz();
-          toast.info(message.title, {
-            description: `Order #${id} · ${message.body}`,
-            action: { label: "View", onClick: () => navigate("/orders/active") },
-          });
-        }
+        if (before && before !== order.status) announce(id, order.status);
       }
     },
-    { interval: hasOpenOrders ? ORDER_POLL_ACTIVE : ORDER_POLL_IDLE, enabled: Boolean(token) },
   );
+
+  const onOrderEvent = (event: LiveEvent) => {
+    if (event.type === "order_status_snapshot") {
+      scheduleRefresh(); // picks up anything missed while disconnected
+    } else if (event.type === "order_status_updated") {
+      // Announced from the event: a completed or cancelled order can leave both
+      // lists, so comparing fetches alone would miss it.
+      const { order_id, old_status, new_status } = event.data;
+      if (old_status && old_status !== new_status) announce(order_id, new_status);
+      scheduleRefresh();
+    }
+  };
+
+  const { connected } = useLiveSocket(
+    token && user?.id ? socketUrl(`/ws/orders/status/${user.id}/`) : null,
+    onOrderEvent,
+  );
+
+  const openInterval = connected ? ORDER_POLL_CONNECTED : ORDER_POLL_ACTIVE;
+  usePolling(refreshOrders, {
+    interval: hasOpenOrders ? openInterval : ORDER_POLL_IDLE,
+    enabled: Boolean(token),
+  });
 
   // ── Notifications ─────────────────────────────────────────────────────
   const unreadCount = useSelector((s: RootState) => s.notifications.unreadCount);

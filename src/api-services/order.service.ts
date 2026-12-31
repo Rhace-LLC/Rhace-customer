@@ -83,6 +83,8 @@ export type OrderStatus =
   | "received"
   | "paid"
   | "preparing"
+  | "ready"
+  | "served"
   | "delivered"
   | "completed"
   | "cancelled";

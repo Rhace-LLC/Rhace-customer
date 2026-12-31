@@ -29,6 +29,10 @@ export const getOrderStatusText = (status: OrderStatus) => {
       return "Your order is paid. We’ll begin preparation soon.";
     case "preparing":
       return "Your order is being prepared. Hang tight!";
+    case "ready":
+      return "Your order is ready and on its way to you.";
+    case "served":
+      return "Your order has been served. Enjoy your meal!";
     case "delivered":
       return "Your order has been delivered. How was your meal?";
     case "completed":

@@ -2,6 +2,7 @@
 
 import { getConfig } from "./utils/reqConfig";
 import { bookiesAxiosInstance } from "./utils/baseUrl";
+import { sessionCookiesEnabled } from "./utils/socket";
 
 // ---------------------------
 // 📘 Interfaces
@@ -92,7 +93,7 @@ export interface ResendVerifyOtpBody {
 // Login
 const login = async (data: LoginRequestBody): Promise<LoginResponse> => {
   const config = getConfig(`/auth/login/`, "POST", undefined, data);
-  return bookiesAxiosInstance(config);
+  return bookiesAxiosInstance({ ...config, withCredentials: sessionCookiesEnabled });
 };
 
 // Guest login
@@ -120,13 +121,13 @@ const guestLogin = async (
   data.phone = generateGuestPhone();
   data.email = generateGuestEmail();
   const config = getConfig(`/auth/guest-login/`, "POST", undefined, data);
-  return bookiesAxiosInstance(config);
+  return bookiesAxiosInstance({ ...config, withCredentials: sessionCookiesEnabled });
 };
 
 // Logout
 const logout = async (data: LogoutRequestBody): Promise<any> => {
   const config = getConfig(`/auth/logout/`, "POST", undefined, data);
-  return bookiesAxiosInstance(config);
+  return bookiesAxiosInstance({ ...config, withCredentials: sessionCookiesEnabled });
 };
 
 // Request password reset

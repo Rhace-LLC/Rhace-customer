@@ -1,4 +1,7 @@
 import { PlayWhileYouWaitDialog } from "@/components/dialogs/PlayWhileYouWaitDialog";
+import { socketUrl } from "@/api-services/utils/socket";
+import { useCoalesced } from "@/hooks/useCoalesced";
+import { useLiveSocket } from "@/hooks/useLiveSocket";
 import { usePolling } from "@/hooks/usePolling";
 import { RootState } from "@/store/store";
 import { useDispatch, useSelector } from "react-redux";
@@ -311,12 +314,21 @@ const GroupDineOrder = () => {
     }
   }, [groupBill, groupOrder]);
 
-  // Friends' orders and the bill both change while you sit at the table;
-  // keep both fresh (paused while the tab is hidden).
-  usePolling(
-    () => Promise.all([groupOrderRefresh(), groupBillRefresh()]),
-    { interval: 15_000 },
+  // Friends' orders and the bill both change while you sit at the table. Order
+  // changes are pushed over the group socket; the poll stays for the bill, which
+  // isn't pushed, and as the fallback (paused while the tab is hidden).
+  const { run: syncGroup, schedule: scheduleGroupSync } = useCoalesced(() =>
+    Promise.all([groupOrderRefresh(), groupBillRefresh()]),
   );
+  useLiveSocket(
+    groupOrder?.id && auth.token ? socketUrl(`/ws/dining-groups/${groupOrder.id}/`) : null,
+    (event) => {
+      if (event.type === "dining_group_snapshot" || event.type === "dining_group_order") {
+        scheduleGroupSync();
+      }
+    },
+  );
+  usePolling(syncGroup, { interval: 15_000 });
 
   useEffect(() => {
     if (myBillPaid) {
